@@ -1,0 +1,68 @@
+{% extends "auctions/layout.html" %}
+
+{% block body %}
+   
+
+    <h2>Listing Title: {{listing.title}}</h2><br>
+    <h2>Description</h2>
+    {{listing.description}} <br><br>
+    <strong>Current Price:</strong>
+    <!-- if there are bids-->
+    {% if listing.bids.all %}
+    <!-- get the last bid amount(highest)-->
+      ${{ listing.bids.last.bid_amount }}
+    {% else %}
+    <!-- display starting bid-->
+      ${{ listing.starting_bid }}
+    {% endif %}<br>
+    
+      {% if messages %}
+    {% for message in messages %}
+     <strong>{{ message }}</strong>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+    {% if listing.category %}
+    <br>
+    <strong>Category:</strong>{{listing.category}}
+    <br>
+    {% endif %}
+
+
+     {% if listing.url %}
+     <br>
+        <strong>URL:</strong>
+        <a href="{{ listing.url }}" target="_blank">{{ listing.url }}</a>
+      {% endif %}
+    <br><br>
+    <strong>Owner: </strong>{{listing.owner}}
+    <br>
+
+    
+    <!-- hide the buttons if the user signed in is also the listing owner-->
+    {%if request.user.is_authenticated and request.user != listing.owner%}
+    <form method="post" action="{% url 'watchlist'%}">
+      {% csrf_token %}
+      <input type="hidden" name="listing_id" value="{{listing.id}}">
+
+      <!-- displayed when the item is already in the watchlist-->
+      {%if listing in request.user.watchlist.all %}
+      <input type="hidden" name="action" value="remove">
+      <input type="submit" value="Remove from Watchlist">
+      {%else %}
+      <!-- displayed when the item is not yet in the watchlist-->
+       <input type="hidden" name="action" value="add">
+      <input type="submit" value="Add to Watchlist">
+      {%endif%}
+    </form>
+
+    <!-- Bid Button-->
+    <form action="{% url 'bid' listing.id %}" method="post">
+    {% csrf_token %}
+    <input type="number" name="bid" placeholder="Enter your bid" required>
+    <button type="submit">Place Bid</button>
+    </form>
+    {%endif%}
+   
+{% endblock %}  

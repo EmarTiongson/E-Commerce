@@ -1,0 +1,170 @@
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError
+from django.http import HttpResponse, HttpResponseRedirect
+from django.shortcuts import render, redirect
+from django.urls import reverse
+from django.contrib import messages
+from .models import *
+from .forms import AuctionForm
+
+def index(request):
+    listings = Auction.objects.exclude(activity=False)
+    return render(request, "auctions/index.html",{
+        "listings": listings
+    })
+
+
+def login_view(request):
+    if request.method == "POST":
+
+        # Attempt to sign user in
+        username = request.POST["username"]
+        password = request.POST["password"]
+        user = authenticate(request, username=username, password=password)
+
+        # Check if authentication successful
+        if user is not None:
+            login(request, user)
+            return HttpResponseRedirect(reverse("index"))
+        else:
+            return render(request, "auctions/login.html", {
+                "message": "Invalid username and/or password."
+            })
+    else:
+        return render(request, "auctions/login.html")
+
+
+def logout_view(request):
+    logout(request)
+    return HttpResponseRedirect(reverse("index"))
+
+
+def register(request):
+    if request.method == "POST":
+        username = request.POST["username"]
+        email = request.POST["email"]
+
+        # Ensure password matches confirmation
+        password = request.POST["password"]
+        confirmation = request.POST["confirmation"]
+        if password != confirmation:
+            return render(request, "auctions/register.html", {
+                "message": "Passwords must match."
+            })
+
+        # Attempt to create new user
+        try:
+            user = User.objects.create_user(username, email, password)
+            user.save()
+        except IntegrityError:
+            return render(request, "auctions/register.html", {
+                "message": "Username already taken."
+            })
+        login(request, user)
+        return HttpResponseRedirect(reverse("index"))
+    else:
+        return render(request, "auctions/register.html")
+    
+@login_required
+def create(request):
+    """
+    if request method is POST
+    fetch the data from the form
+    check the validity and save the form
+    redirect to index to view active listings after form submission
+    """
+    if request.method == "POST":
+        form = AuctionForm(request.POST)
+        if form.is_valid():
+            listing = form.save(commit=False)
+            listing.owner = request.user
+            listing.save()
+            return HttpResponseRedirect(reverse("index"))
+    else:
+        #if GET method, render blank from
+        form = AuctionForm()
+    return render(request, "auctions/create.html",{"form":form})
+
+
+def display_listing(request, listing_id):
+    listing = Auction.objects.get(pk=listing_id)    
+    return render(request, "auctions/listing.html",{
+        "listing":listing
+    })
+
+
+def watchlist(request):
+    if request.method == "POST":
+        listing_id = request.POST.get("listing_id")
+        action = request.POST.get("action")
+
+        if listing_id:
+            listing = Auction.objects.get(pk=listing_id)
+
+            #checks what action is triggered
+            if action == "remove":
+                #removes the current listing from user.watchlist
+                request.user.watchlist.remove(listing)
+                return HttpResponseRedirect(reverse("watchlist"))
+            
+            #adds the current listing to the user.watchlist
+            elif action == "add":
+                 request.user.watchlist.add(listing)
+                 
+    #use related name to get all the auction listings currently in the watchlist of user
+    return render(request, "auctions/watchlist.html",
+                        {"listings":request.user.watchlist.all()})
+
+
+def categories(request):
+    categories = Category.objects.all()
+    return render(request, "auctions/categories.html",{
+        "categories": categories
+    })
+
+def category_listings(request, category_id):
+    category = Category.objects.get(pk=category_id)
+    #use related name = listings in category foreign key 
+    listings = category.listings.filter(activity=True)
+    return render(request,"auctions/index.html",{
+        "category":category, "listings":listings
+    })
+
+
+@login_required
+def bid(request,listing_id):
+    listing = Auction.objects.get(id =listing_id)
+
+    if request.user == listing.owner:
+        messages.error(request, "You cannot place a bid on your own listing.")
+        return redirect("listings", listing_id = listing.id
+                        
+                        )
+    if request.method == "POST":
+        #get value from the form
+        amount = float(request.POST.get("bid"))
+        #get the listing object
+        
+
+        # check the current highest bid of listing using related name = bids, -bid_amount for reverse
+        highest_bid = listing.bids.order_by('-bid_amount').first()
+        # if there is a current bid
+        if highest_bid:
+            min_bid = highest_bid.bid_amount
+        #get the starting price
+        else:
+            min_bid = listing.starting_bid
+        #check if the bid is greater than the current price
+        if amount > min_bid:
+            #create new Bid object
+            new_bid = Bid.objects.create(
+                listing = listing,
+                bidder = request.user,
+                bid_amount = amount
+            )
+            messages.success(request, "Your bid was placed successfully!")
+        else:
+            messages.error(request, f" Your bid must be higher than the current price (${min_bid}).")
+
+    return redirect("listing", listing_id = listing.id)
