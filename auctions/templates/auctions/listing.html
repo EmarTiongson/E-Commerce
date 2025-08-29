@@ -1,7 +1,26 @@
 {% extends "auctions/layout.html" %}
 
 {% block body %}
-   
+  <!-- Display only when the listing is closed-->
+  {%if not listing.activity%}
+    <p><strong>This listing is closed.</strong></p>
+
+    {%if winner%}
+
+      {% if request.user == winner %}
+         <p>Congratulations! You won this auction.</p>
+        {% else %}
+        <p>The winner of this auction is {{ winner }}.</p>
+      {%endif%}
+    
+      {%else%}
+      <p>No bids were placed for this auction.</p>
+    
+    {%endif%}
+  {%endif%}
+
+
+
 
     <h2>Listing Title: {{listing.title}}</h2><br>
     <h2>Description</h2>
@@ -39,29 +58,59 @@
     <strong>Owner: </strong>{{listing.owner}}
     <br>
 
+    {% if comments %}
+      <ul>
+      {% for c in comments %}
+        <li><strong>{{ c.commenter}}:</strong> {{ c.comment }}</li>
+      {% endfor %}
+      </ul>
+      {% else %}
+      <p>No comments yet.</p>
+    {% endif %}
+
+
+
     
-    <!-- hide the buttons if the user signed in is also the listing owner-->
-    {%if request.user.is_authenticated and request.user != listing.owner%}
-    <form method="post" action="{% url 'watchlist'%}">
+    <!-- hide the buttons if the user signed in is also the listing owner and listing is closed -->
+    {%if request.user.is_authenticated and request.user != listing.owner and listing.activity %}
+      <form method="post" action="{% url 'watchlist'%}">
+        {% csrf_token %}
+        <input type="hidden" name="listing_id" value="{{listing.id}}">
+
+        <!-- displayed when the item is already in the watchlist-->
+        {%if listing in request.user.watchlist.all %}
+        <input type="hidden" name="action" value="remove">
+        <input type="submit" value="Remove from Watchlist">
+        {%else %}
+        <!-- displayed when the item is not yet in the watchlist-->
+        <input type="hidden" name="action" value="add">
+        <input type="submit" value="Add to Watchlist">
+        {%endif%}
+      </form>
+
+      <!-- Bid Button-->
+      <form action="{% url 'bid' listing.id %}" method="post">
+        {% csrf_token %}
+        <input type="number" name="bid" placeholder="Enter your bid" required>
+        <button type="submit">Place Bid</button>
+      </form>
+      
+      <h4>Add a comment:</h4>
+      <form method="post" action="{% url 'listing' listing.id %}">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Post Comment</button>
+      </form>
+
+    {%endif%}
+
+
+    <!-- Display only when the user is also the owner-->
+    {%if request.user == listing.owner%}
+       <form action="{% url 'close' listing.id %}" method="post">
       {% csrf_token %}
-      <input type="hidden" name="listing_id" value="{{listing.id}}">
-
-      <!-- displayed when the item is already in the watchlist-->
-      {%if listing in request.user.watchlist.all %}
-      <input type="hidden" name="action" value="remove">
-      <input type="submit" value="Remove from Watchlist">
-      {%else %}
-      <!-- displayed when the item is not yet in the watchlist-->
-       <input type="hidden" name="action" value="add">
-      <input type="submit" value="Add to Watchlist">
-      {%endif%}
-    </form>
-
-    <!-- Bid Button-->
-    <form action="{% url 'bid' listing.id %}" method="post">
-    {% csrf_token %}
-    <input type="number" name="bid" placeholder="Enter your bid" required>
-    <button type="submit">Place Bid</button>
+    <input type="hidden" name="winner" value="request.user">
+    <button type="submit">Close Bidding</button>
     </form>
     {%endif%}
    

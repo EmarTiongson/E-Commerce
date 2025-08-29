@@ -1,5 +1,5 @@
 from django import forms
-from .models import Auction, Bid
+from .models import Auction, Comment
 
 #use ModelForm to inherit fields of a model 
 class AuctionForm(forms.ModelForm):
@@ -12,3 +12,10 @@ class AuctionForm(forms.ModelForm):
         model = Auction
         #use '__all__' to use all fields of class Auction
         fields = fields = ['title', 'description', 'starting_bid', 'url', 'category']
+
+class CommentForm(forms.ModelForm):
+
+
+    class Meta:
+        model = Comment
+        fields = fields = ['comment']

@@ -6,7 +6,7 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.contrib import messages
 from .models import *
-from .forms import AuctionForm
+from .forms import AuctionForm, CommentForm
 
 def index(request):
     listings = Auction.objects.exclude(activity=False)
@@ -88,9 +88,34 @@ def create(request):
 
 
 def display_listing(request, listing_id):
-    listing = Auction.objects.get(pk=listing_id)    
+    listing = Auction.objects.get(pk=listing_id) 
+
+    winner = None
+    #checks if the listing is not active
+    if not listing.activity:
+        highest_bid = listing.bids.order_by('-bid_amount').first()
+        if highest_bid:
+            winner = highest_bid.bidder
+
+    if request.method == "POST":
+        form = CommentForm(request.POST)
+        if form.is_valid():
+            comment = form.save(commit=False)
+            comment.listing = listing
+            comment.commenter = request.user
+            comment.save()
+            return redirect("listing", listing_id = listing.id)
+    else:
+        form = CommentForm()
+
+    comments = listing.comments.all()
+
+
     return render(request, "auctions/listing.html",{
-        "listing":listing
+        "listing":listing,
+        "winner": winner,
+        "form":form,
+        "comments":comments
     })
 
 
@@ -125,7 +150,7 @@ def categories(request):
 
 def category_listings(request, category_id):
     category = Category.objects.get(pk=category_id)
-    #use related name = listings in category foreign key 
+    #use related name = listings in category foreign key
     listings = category.listings.filter(activity=True)
     return render(request,"auctions/index.html",{
         "category":category, "listings":listings
@@ -138,9 +163,8 @@ def bid(request,listing_id):
 
     if request.user == listing.owner:
         messages.error(request, "You cannot place a bid on your own listing.")
-        return redirect("listings", listing_id = listing.id
-                        
-                        )
+        return redirect("listings", listing_id = listing.id)
+    
     if request.method == "POST":
         #get value from the form
         amount = float(request.POST.get("bid"))
@@ -168,3 +192,21 @@ def bid(request,listing_id):
             messages.error(request, f" Your bid must be higher than the current price (${min_bid}).")
 
     return redirect("listing", listing_id = listing.id)
+
+
+
+def close(request, listing_id):
+
+    if request.method == "POST":
+        listing = Auction.objects.get(pk=listing_id)
+        listing.activity = False
+        listing.save()
+
+        return HttpResponseRedirect(reverse("index"))
+    
+
+def closed(request):
+    listings = Auction.objects.filter(activity=False)
+    return render (request, "auctions/closed_listings.html",{
+        "listings":listings
+    })
