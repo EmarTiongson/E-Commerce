@@ -1,3 +1,4 @@
+""" import path to be able to create routes"""
 from django.urls import path
 
 from . import views

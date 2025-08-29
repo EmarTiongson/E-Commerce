@@ -23,6 +23,9 @@
 
 
     <h2>Listing Title: {{listing.title}}</h2><br>
+    {% if listing.url %}
+        <img src="{{ listing.url }}" class="img-fluid rounded-start" alt="Listing Image" style="height: 200px;">
+    {% endif %}
     <h2>Description</h2>
     {{listing.description}} <br><br>
     <strong>Current Price:</strong>

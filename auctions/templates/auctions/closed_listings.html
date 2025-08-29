@@ -4,16 +4,49 @@
     <h2>Closed Listings</h2>
 
     {% if listings %}
-        <ul>
         {% for listing in listings %}
-            <li>
-                <a href="{% url 'listing' listing.id %}">{{ listing.title }}</a>
-            </li>
-        {% endfor %}
-        </ul>
-    {% else %}
-        <p>No closed listings yet.</p>
-    {% endif %}
+        <div class="card mb-3" style="max-width: auto;">
+        <div class="row g-0">
+        <!-- Image column -->
+        <div class="col-md-4 d-flex align-items-center justify-content-center bg-light" style="min-height: 200px;">
+        {% if listing.url %}
+            <img src="{{ listing.url }}" class="img-fluid rounded-start" alt="Listing Image">
+        {% else %}
+            <h3 class="text-center">No Image Available</h3>
+        {% endif %}
+        </div>
+        
+        <!-- Details column -->
+        <div class="col-md-8">
+        <div class="card-body">
+            <h5 class="card-title">
+            <a href="{% url 'listing' listing.id %}">{{ listing.title }}</a>
+            </h5>
+            
+            <p class="card-text">
+            <strong>Price:</strong>
+            {% if listing.bids.exists %}
+                ${{ listing.bids.last.bid_amount }}
+            {% else %}
+                ${{ listing.starting_bid }}
+            {% endif %}
+            </p>
+
+            <p class="card-text">
+            <strong>Description:</strong> {{ listing.description }}
+            </p>
+
+            <p class="card-text">
+            <small class="text-muted">Posted by:  {{ listing.owner }}</small>
+            </p>
+        </div>
+        </div>
+    </div>
+    </div>
+        {% empty %}
+        <p>No closed listings available.</p>
+    {% endfor %}
+{%endif%}
 
 
 

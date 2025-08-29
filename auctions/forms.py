@@ -1,7 +1,7 @@
 from django import forms
 from .models import Auction, Comment
 
-#use ModelForm to inherit fields of a model 
+#use ModelForm to inherit fields of a model
 class AuctionForm(forms.ModelForm):
 
     """
@@ -14,7 +14,9 @@ class AuctionForm(forms.ModelForm):
         fields = fields = ['title', 'description', 'starting_bid', 'url', 'category']
 
 class CommentForm(forms.ModelForm):
-
+    """
+    Create a comment form that inherits the fields from the Comment model
+    """
 
     class Meta:
         model = Comment

@@ -9,6 +9,9 @@ from .models import *
 from .forms import AuctionForm, CommentForm
 
 def index(request):
+    """
+    Landing page, displays active listings
+    """
     listings = Auction.objects.exclude(activity=False)
     return render(request, "auctions/index.html",{
         "listings": listings
@@ -16,6 +19,10 @@ def index(request):
 
 
 def login_view(request):
+    """
+    Handles user authentication upon log in
+    loads the index if user is authenticated
+    """
     if request.method == "POST":
 
         # Attempt to sign user in
@@ -36,11 +43,17 @@ def login_view(request):
 
 
 def logout_view(request):
+    """
+    Logs the user out and displays the landing page
+    """
     logout(request)
     return HttpResponseRedirect(reverse("index"))
 
 
 def register(request):
+    """
+    Handles registration of new user
+    """
     if request.method == "POST":
         username = request.POST["username"]
         email = request.POST["email"]
@@ -66,6 +79,8 @@ def register(request):
     else:
         return render(request, "auctions/register.html")
     
+
+
 @login_required
 def create(request):
     """
@@ -75,39 +90,58 @@ def create(request):
     redirect to index to view active listings after form submission
     """
     if request.method == "POST":
+        #get object from form
         form = AuctionForm(request.POST)
         if form.is_valid():
+            #save the listing to the db
             listing = form.save(commit=False)
             listing.owner = request.user
             listing.save()
             return HttpResponseRedirect(reverse("index"))
     else:
-        #if GET method, render blank from
+        #if GET method, render blank form
         form = AuctionForm()
     return render(request, "auctions/create.html",{"form":form})
 
 
 def display_listing(request, listing_id):
+    """
+    takes listing_id as parameter
+    responsible for displaying individual listings
+    responsible for displaying the highest bidder
+    responsible for displaying comments on listings
+    """
     listing = Auction.objects.get(pk=listing_id) 
 
     winner = None
     #checks if the listing is not active
     if not listing.activity:
+        #get the highest bid by arranging the bids on a listing then getting the first bid
         highest_bid = listing.bids.order_by('-bid_amount').first()
+        #if there is a bid on a listing
         if highest_bid:
             winner = highest_bid.bidder
 
+        #if there is no bid on a listing
+        # winner = None
+
+    
+    #adds a comment on a listing
     if request.method == "POST":
+        #gets data from form
         form = CommentForm(request.POST)
         if form.is_valid():
+            #saving the comment to db
             comment = form.save(commit=False)
             comment.listing = listing
             comment.commenter = request.user
             comment.save()
+            #redirect back to listing that will also go to this function
             return redirect("listing", listing_id = listing.id)
     else:
         form = CommentForm()
 
+    #get all the comments of a listing using the related name =comments
     comments = listing.comments.all()
 
 
@@ -120,6 +154,9 @@ def display_listing(request, listing_id):
 
 
 def watchlist(request):
+    """
+    allows user to add and remove a listing from the watchlist
+    """
     if request.method == "POST":
         listing_id = request.POST.get("listing_id")
         action = request.POST.get("action")
@@ -143,12 +180,18 @@ def watchlist(request):
 
 
 def categories(request):
+    """
+    Displays all the available categories 
+    """
     categories = Category.objects.all()
     return render(request, "auctions/categories.html",{
         "categories": categories
     })
 
 def category_listings(request, category_id):
+    """
+    Displays all the active listings of a specific listing
+    """
     category = Category.objects.get(pk=category_id)
     #use related name = listings in category foreign key
     listings = category.listings.filter(activity=True)
@@ -159,6 +202,10 @@ def category_listings(request, category_id):
 
 @login_required
 def bid(request,listing_id):
+
+    """
+    contains the logic for bidding like checking if the bid is higher than the current price
+    """
     listing = Auction.objects.get(id =listing_id)
 
     if request.user == listing.owner:
@@ -196,7 +243,9 @@ def bid(request,listing_id):
 
 
 def close(request, listing_id):
-
+    """
+    Closes a listing making it inactive
+    """
     if request.method == "POST":
         listing = Auction.objects.get(pk=listing_id)
         listing.activity = False
@@ -206,6 +255,9 @@ def close(request, listing_id):
     
 
 def closed(request):
+    """
+    Displays all the closed listings
+    """
     listings = Auction.objects.filter(activity=False)
     return render (request, "auctions/closed_listings.html",{
         "listings":listings
